@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiểm tra Hoá Học 11 - Chương 2</title>
+    <!-- Tailwind CSS cho giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome cho icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f0fdf4; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+        .q-map-btn { transition: all 0.2s; }
+        .q-map-btn.active { border: 2px solid #16a34a; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2); }
+        .q-map-btn.answered { background-color: #dcfce7; color: #16a34a; border-color: #16a34a; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #86efac; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4ade80; }
+
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid #22c55e;
+            border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite; margin: 20px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Modal tuỳ chỉnh thay cho alert/confirm của trình duyệt -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-2xl w-80 shadow-2xl transform transition-all">
+            <div class="flex items-center mb-4">
+                <div id="modal-icon" class="w-10 h-10 rounded-full flex items-center justify-center mr-3 text-xl"></div>
+                <h3 id="modal-title" class="font-bold text-lg text-gray-800">Thông báo</h3>
+            </div>
+            <p id="modal-message" class="text-gray-600 mb-6">Nội dung</p>
+            <div class="flex justify-end space-x-3" id="modal-actions"></div>
+        </div>
+    </div>
+
+    <!-- Container chính -->
+    <div id="app" class="flex-grow flex flex-col w-full max-w-7xl mx-auto p-2 sm:p-4 md:p-6">
+        <div id="loadingView" class="flex-grow flex items-center justify-center">
+            <div class="text-center">
+                <div class="loader"></div>
+                <p class="text-green-600 font-medium mt-4">Đang kết nối hệ thống...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK & Logic App -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. Khởi tạo Firebase
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        if(!firebaseConfig.apiKey) {
+            console.warn("Chạy offline - Dữ liệu sẽ không được lưu lên cloud.");
+        }
+        const app = firebaseConfig.apiKey ? initializeApp(firebaseConfig) : null;
+        const auth = app ? getAuth(app) : null;
+        const db = app ? getFirestore(app) : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'demo-quiz-app';
+
+        // 2. Dữ liệu câu hỏi (Đã chuẩn hoá công thức hoá học)
+        const lessonName = "Kiểm tra Hoá học 11 - Chương 2: Nitrogen & Sulfur";
+        const questions = [
+            // --- 24 CÂU TRẮC NGHIỆM (0.25đ/câu) ---
+            { id: 1, type: "mcq", text: "Trong không khí, chất nào sau đây chiếm phần trăm thể tích lớn nhất?", options: ["A. O<sub>2</sub>", "B. NO", "C. CO<sub>2</sub>", "D. N<sub>2</sub>"], answer: "D", explanation: "Khí Nitrogen (N<sub>2</sub>) chiếm khoảng 78% thể tích không khí." },
+            { id: 2, type: "mcq", text: "Lí do khí nitrogen được bơm vào gói bim bim là:", options: ["A. diệt khuẩn để bảo quản.", "B. tăng tính thẩm mĩ.", "C. tăng khối lượng.", "D. tạo môi trường trơ bảo quản."], answer: "D", explanation: "N<sub>2</sub> có liên kết ba bền vững, ở điều kiện thường khá trơ về mặt hoá học nên được dùng làm môi trường trơ bảo quản thực phẩm." },
+            { id: 3, type: "mcq", text: "Phân tử ammonia (NH<sub>3</sub>) có dạng hình học nào sau đây?", options: ["A. Chóp tam giác", "B. Chữ T", "C. Chóp tứ giác", "D. Tam giác đều"], answer: "A", explanation: "Phân tử NH<sub>3</sub> có nguyên tử N ở đỉnh chóp, 3 nguyên tử H ở đáy tạo thành hình chóp tam giác." },
+            { id: 4, type: "mcq", text: "Tính chất hoá học cơ bản của ammonia là:", options: ["A. Tính acid và tính khử.", "B. Tính base và tính oxi hoá.", "C. Tính base và tính khử.", "D. Tính acid và tính oxi hoá."], answer: "C", explanation: "NH<sub>3</sub> có cặp e chưa liên kết (tính base) và N có số oxi hoá thấp nhất -3 (tính khử)." },
+            { id: 5, type: "mcq", text: "Để nhận biết khí ammonia, ta có thể dùng:", options: ["A. Quỳ tím ẩm", "B. Dung dịch NaOH", "C. Dung dịch NaCl", "D. Dung dịch H<sub>2</sub>SO<sub>4</sub>"], answer: "A", explanation: "NH<sub>3</sub> tan trong nước tạo dung dịch có tính base yếu, làm quỳ tím ẩm hoá xanh." },
+            { id: 6, type: "mcq", text: "Phản ứng tổng hợp NH<sub>3</sub> từ N<sub>2</sub> và H<sub>2</sub> là phản ứng:", options: ["A. Thuận nghịch, toả nhiệt.", "B. Thuận nghịch, thu nhiệt.", "C. Một chiều, toả nhiệt.", "D. Một chiều, thu nhiệt."], answer: "A", explanation: "Phản ứng Haber-Bosch: N<sub>2</sub> + 3H<sub>2</sub> ⇌ 2NH<sub>3</sub> (Δ<sub>r</sub>H < 0, toả nhiệt)." },
+            { id: 7, type: "mcq", text: "Nitric acid (HNO<sub>3</sub>) là một acid:", options: ["A. Mạnh, không có tính oxi hoá.", "B. Yếu, có tính oxi hoá mạnh.", "C. Mạnh, có tính oxi hoá mạnh.", "D. Yếu, không có tính oxi hoá."], answer: "C", explanation: "HNO<sub>3</sub> phân li hoàn toàn trong nước (acid mạnh) và N có số oxi hoá cao nhất +5 (oxi hoá mạnh)." },
+            { id: 8, type: "mcq", text: "Kim loại nào sau đây không tác dụng với HNO<sub>3</sub> đặc, nguội?", options: ["A. Cu, Ag", "B. Fe, Al", "C. Mg, Zn", "D. Au, Pt"], answer: "B", explanation: "Fe, Al, Cr bị thụ động hoá trong HNO<sub>3</sub> đặc, nguội." },
+            { id: 9, type: "mcq", text: "Mưa acid chủ yếu do sự có mặt của các khí nào trong khí quyển?", options: ["A. CO<sub>2</sub>, CH<sub>4</sub>", "B. SO<sub>2</sub>, NO<sub>x</sub>", "C. N<sub>2</sub>, O<sub>2</sub>", "D. CFCs"], answer: "B", explanation: "SO<sub>2</sub> và các oxide của nitrogen (NO<sub>x</sub>) tác dụng với nước và oxygen tạo thành H<sub>2</sub>SO<sub>4</sub> và HNO<sub>3</sub> gây mưa acid." },
+            { id: 10, type: "mcq", text: "Sulfur (Lưu huỳnh) có tính chất hoá học nào?", options: ["A. Chỉ có tính oxi hoá.", "B. Chỉ có tính khử.", "C. Vừa có tính oxi hoá, vừa có tính khử.", "D. Không có tính oxi hoá và khử."], answer: "C", explanation: "S có số oxi hoá trung gian là 0, có thể giảm xuống -2 hoặc tăng lên +4, +6." },
+            { id: 11, type: "mcq", text: "Khí SO<sub>2</sub> có mùi gì?", options: ["A. Không mùi.", "B. Mùi trứng thối.", "C. Mùi hắc, gây ho.", "D. Mùi khai."], answer: "C", explanation: "SO<sub>2</sub> là khí không màu, mùi hắc, độc." },
+            { id: 12, type: "mcq", text: "Sulfuric acid đặc (H<sub>2</sub>SO<sub>4</sub> đặc) có tính chất nổi bật nào khi tiếp xúc với đường (saccharose)?", options: ["A. Tính tẩy màu.", "B. Tính háo nước.", "C. Tính base.", "D. Không có hiện tượng."], answer: "B", explanation: "H<sub>2</sub>SO<sub>4</sub> đặc hút nước của đường cacbohidrat, làm than hoá đường (tính háo nước)." },
+            { id: 13, type: "mcq", text: "Muối sulfate nào sau đây không tan trong nước?", options: ["A. Na<sub>2</sub>SO<sub>4</sub>", "B. CuSO<sub>4</sub>", "C. BaSO<sub>4</sub>", "D. MgSO<sub>4</sub>"], answer: "C", explanation: "BaSO<sub>4</sub> là chất kết tủa trắng, không tan trong nước và acid." },
+            { id: 14, type: "mcq", text: "Thuốc thử để nhận biết ion sulfate (SO<sub>4</sub><sup>2-</sup>) là:", options: ["A. Ion Ba<sup>2+</sup>", "B. Ion Ag<sup>+</sup>", "C. Ion Cu<sup>2+</sup>", "D. Ion Na<sup>+</sup>"], answer: "A", explanation: "Dùng dung dịch chứa Ba<sup>2+</sup> (như BaCl<sub>2</sub>) tạo kết tủa trắng BaSO<sub>4</sub>." },
+            { id: 15, type: "mcq", text: "Oleum có công thức chung là:", options: ["A. H<sub>2</sub>SO<sub>4</sub>.nH<sub>2</sub>O", "B. H<sub>2</sub>SO<sub>4</sub>.nSO<sub>3</sub>", "C. SO<sub>3</sub>.nH<sub>2</sub>O", "D. SO<sub>2</sub>.nH<sub>2</sub>O"], answer: "B", explanation: "Oleum được tạo thành khi cho H<sub>2</sub>SO<sub>4</sub> đặc hấp thụ SO<sub>3</sub>." },
+            { id: 16, type: "mcq", text: "Giai đoạn 1 của quá trình Contact sản xuất H<sub>2</sub>SO<sub>4</sub> là:", options: ["A. Oxi hoá SO<sub>2</sub> thành SO<sub>3</sub>.", "B. Đốt cháy S hoặc quặng pyrite tạo SO<sub>2</sub>.", "C. Hấp thụ SO<sub>3</sub> bằng H<sub>2</sub>SO<sub>4</sub>.", "D. Pha loãng oleum."], answer: "B", explanation: "S + O<sub>2</sub> -> SO<sub>2</sub> hoặc 4FeS<sub>2</sub> + 11O<sub>2</sub> -> 2Fe<sub>2</sub>O<sub>3</sub> + 8SO<sub>2</sub>." },
+            { id: 17, type: "mcq", text: "Thành phần chính của phân đạm urea là:", options: ["A. NH<sub>4</sub>NO<sub>3</sub>", "B. (NH<sub>4</sub>)<sub>2</sub>SO<sub>4</sub>", "C. (NH<sub>2</sub>)<sub>2</sub>CO", "D. KNO<sub>3</sub>"], answer: "C", explanation: "Urea có công thức (NH<sub>2</sub>)<sub>2</sub>CO, có hàm lượng N cao nhất trong các loại phân đạm." },
+            { id: 18, type: "mcq", text: "Hiện tượng phú dưỡng xảy ra ở ao hồ là do dư thừa các nguyên tố nào?", options: ["A. C và O", "B. N và P", "C. K và S", "D. Fe và Cu"], answer: "B", explanation: "Sự tích tụ nhiều nitrate (chứa N) và phosphate (chứa P) gây ra hiện tượng phú dưỡng." },
+            { id: 19, type: "mcq", text: "Chất nào sau đây là chất điện li mạnh?", options: ["A. H<sub>2</sub>O", "B. CH<sub>3</sub>COOH", "C. HNO<sub>3</sub>", "D. NH<sub>3</sub>"], answer: "C", explanation: "HNO<sub>3</sub> là acid mạnh, phân li hoàn toàn trong nước." },
+            { id: 20, type: "mcq", text: "pH của dung dịch HCl 0,01M là:", options: ["A. 1", "B. 2", "C. 12", "D. 13"], answer: "B", explanation: "[H<sup>+</sup>] = 0,01 = 10<sup>-2</sup> M => pH = -log(10<sup>-2</sup>) = 2." },
+            { id: 21, type: "mcq", text: "Hợp chất nào của nitrogen được dùng làm bột nở trong công nghiệp thực phẩm?", options: ["A. NH<sub>4</sub>Cl", "B. NH<sub>4</sub>HCO<sub>3</sub>", "C. NaNO<sub>3</sub>", "D. (NH<sub>4</sub>)<sub>2</sub>SO<sub>4</sub>"], answer: "B", explanation: "NH<sub>4</sub>HCO<sub>3</sub> dễ bị nhiệt phân sinh ra khí NH<sub>3</sub> và CO<sub>2</sub> làm xốp bánh." },
+            { id: 22, type: "mcq", text: "Số oxi hoá của S trong H<sub>2</sub>SO<sub>4</sub> là:", options: ["A. -2", "B. +4", "C. +6", "D. 0"], answer: "C", explanation: "Trong H<sub>2</sub>SO<sub>4</sub>, S có số oxi hoá cao nhất là +6." },
+            { id: 23, type: "mcq", text: "Phản ứng của Cu với H<sub>2</sub>SO<sub>4</sub> đặc, nóng tạo ra khí nào?", options: ["A. H<sub>2</sub>", "B. H<sub>2</sub>S", "C. SO<sub>2</sub>", "D. O<sub>2</sub>"], answer: "C", explanation: "Cu + 2H<sub>2</sub>SO<sub>4</sub> (đặc, nóng) -> CuSO<sub>4</sub> + SO<sub>2</sub> + 2H<sub>2</sub>O." },
+            { id: 24, type: "mcq", text: "Dung dịch nào sau đây làm quỳ tím chuyển đỏ?", options: ["A. NaOH", "B. NaCl", "C. H<sub>2</sub>SO<sub>4</sub>", "D. NH<sub>3</sub>"], answer: "C", explanation: "H<sub>2</sub>SO<sub>4</sub> là acid, làm quỳ tím hoá đỏ." },
+            
+            // --- 8 CÂU ĐÚNG/SAI (0.25đ/câu) ---
+            { id: 25, type: "tf", text: "Sulfuric acid đặc có tính háo nước mạnh, có thể gây bỏng nặng nếu dính vào da. Khi pha loãng H<sub>2</sub>SO<sub>4</sub> đặc, ta phải rót từ từ nước vào acid và khuấy đều.", options: ["Đúng", "Sai"], answer: "Sai", explanation: "Nguyên tắc pha loãng: Rót TỪ TỪ ACID VÀO NƯỚC và khuấy đều, tuyệt đối không làm ngược lại vì nước sôi đột ngột làm bắn acid ra ngoài gây nguy hiểm." },
+            { id: 26, type: "tf", text: "Nước cường toan (aqua regia) là hỗn hợp của dung dịch HCl đặc và HNO<sub>3</sub> đặc theo tỉ lệ thể tích 3:1, có khả năng hoà tan được vàng (Au).", options: ["Đúng", "Sai"], answer: "Đúng", explanation: "Nước cường toan hoà tan được Au, Pt nhờ sự kết hợp tính oxi hoá mạnh của HNO<sub>3</sub> và khả năng tạo phức của ion Cl<sup>-</sup> từ HCl." },
+            { id: 27, type: "tf", text: "Ở điều kiện thường, khí nitrogen khá trơ về mặt hoá học là do trong phân tử có liên kết ba rất bền vững.", options: ["Đúng", "Sai"], answer: "Đúng", explanation: "Phân tử N<sub>2</sub> có liên kết ba N≡N với năng lượng liên kết rất lớn (946 kJ/mol) nên ở điều kiện thường rất khó bị bẻ gãy." },
+            { id: 28, type: "tf", text: "Ammonia lỏng dễ bay hơi và thu nhiệt mạnh nên thường được sử dụng làm chất làm lạnh trong các hệ thống làm lạnh công nghiệp.", options: ["Đúng", "Sai"], answer: "Đúng", explanation: "NH<sub>3</sub> lỏng khi bay hơi thu một lượng nhiệt lớn từ môi trường xung quanh, làm giảm nhiệt độ." },
+            { id: 29, type: "tf", text: "Quá trình tạo thành khí NO từ N<sub>2</sub> và O<sub>2</sub> trong tự nhiên qua các cơn giông sấm sét là phản ứng toả nhiệt mạnh.", options: ["Đúng", "Sai"], answer: "Sai", explanation: "Phản ứng N<sub>2</sub> + O<sub>2</sub> ⇌ 2NO cần nhiệt độ rất cao (khoảng 3000°C) hoặc tia lửa điện, là phản ứng thu nhiệt (Δ<sub>r</sub>H > 0)." },
+            { id: 30, type: "tf", text: "Sulfur (lưu huỳnh) là chất rắn màu vàng, không tan trong nước, tan nhiều trong các dung môi hữu cơ như carbon disulfide (CS<sub>2</sub>), benzene.", options: ["Đúng", "Sai"], answer: "Đúng", explanation: "S là chất không phân cực, nên không tan trong dung môi phân cực như nước, nhưng tan tốt trong dung môi không phân cực." },
+            { id: 31, type: "tf", text: "Khí SO<sub>2</sub> có khả năng tẩy trắng bột giấy, nấm rơm, mây tre đan nhờ tính oxi hoá mạnh của nó.", options: ["Đúng", "Sai"], answer: "Sai", explanation: "SO<sub>2</sub> có tác dụng tẩy trắng là do tính khử và khả năng tạo hợp chất cộng với các hợp chất màu, không phải do tính oxi hoá." },
+            { id: 32, type: "tf", text: "Dung dịch H<sub>2</sub>SO<sub>4</sub> loãng thể hiện tính acid mạnh, có thể tác dụng được với các kim loại như Cu, Ag giải phóng khí H<sub>2</sub>.", options: ["Đúng", "Sai"], answer: "Sai", explanation: "H<sub>2</sub>SO<sub>4</sub> loãng chỉ phản ứng với các kim loại đứng trước H trong dãy hoạt động hoá học. Cu, Ag đứng sau H nên không phản ứng." },
+
+            // --- 4 CÂU TRẢ LỜI NGẮN (0.5đ/câu) ---
+            { id: 33, type: "short", text: "Tính thể tích khí NO (đkc) thu được khi cho 19,2 gam Cu tác dụng vừa đủ với dung dịch HNO<sub>3</sub> loãng. (Cho Cu=64, N=14, O=16). Chỉ điền số, đơn vị là Lít.", answer: "4.958", explanation: "Cu (0.3 mol). Bảo toàn e: 3.n(Cu) = 3.n(NO) => n(NO) = n(Cu) = 0.3 mol => V = 0.3 * 22.4 = 6.72 Lít. Tuy nhiên, theo SGK mới đkc (25 độ C, 1 bar) V = 24.79 L/mol. Nếu tính theo đề 19.2g Cu tác dụng dư: 3Cu + 8HNO<sub>3</sub> -> 3Cu(NO<sub>3</sub>)<sub>2</sub> + 2NO + 4H<sub>2</sub>O. nCu = 0.3 -> nNO = 0.2 mol -> V(24.79) = 4.958 Lít." },
+            { id: 34, type: "short", text: "Để phân biệt 3 dung dịch NaNO<sub>3</sub>, NH<sub>4</sub>Cl, (NH<sub>4</sub>)<sub>2</sub>SO<sub>4</sub> đựng trong 3 lọ mất nhãn, thuốc thử tối ưu nhất cần dùng là dung dịch của chất nào? (Ghi công thức hoá học, ví dụ: NaOH)", answer: "Ba(OH)2", explanation: "Ba(OH)<sub>2</sub> tạo khí mùi khai với NH<sub>4</sub>Cl; tạo khí và kết tủa trắng với (NH<sub>4</sub>)<sub>2</sub>SO<sub>4</sub>; không hiện tượng với NaNO<sub>3</sub>." },
+            { id: 35, type: "short", text: "Thành phần chính của quặng pyrite dùng để sản xuất sulfuric acid là gì? (Ghi công thức hoá học, ví dụ: FeO)", answer: "FeS2", explanation: "Quặng pyrite sắt có thành phần chính là FeS<sub>2</sub>." },
+            { id: 36, type: "short", text: "Oleum Z (H<sub>2</sub>SO<sub>4</sub>.nSO<sub>3</sub>) được tạo thành khi cho 100 kg dung dịch H<sub>2</sub>SO<sub>4</sub> 98% hấp thụ hoàn toàn 30 kg SO<sub>3</sub>. Giá trị của n trong công thức oleum thu được là bao nhiêu? (Làm tròn đến 1 chữ số thập phân)", answer: "0.2", explanation: "mH<sub>2</sub>SO<sub>4</sub> bđ = 98kg, mH<sub>2</sub>O = 2kg. SO<sub>3</sub> + H<sub>2</sub>O -> H<sub>2</sub>SO<sub>4</sub>. Phần nước tác dụng SO<sub>3</sub> làm tăng lượng H<sub>2</sub>SO<sub>4</sub>. Số mol SO<sub>3</sub> phản ứng = nH<sub>2</sub>O = 2/18 = 1/9 kmol. nSO<sub>3</sub> ban đầu = 30/80 = 0.375 kmol. Tính lượng còn lại và lập tỉ lệ, ta có n ≈ 0.2" }
+        ];
+
+        // 3. Trạng thái ứng dụng
+        let state = {
+            view: 'loading',
+            student: { name: '', classInfo: '' },
+            answers: {},
+            currentQIndex: 0,
+            startTime: null,
+            score: 0,
+            teacherData: [] // Thêm biến lưu trữ để tải file điểm
+        };
+
+        const appDiv = document.getElementById('app');
+
+        // Hàm hiển thị Modal Custom (thay thế alert/confirm)
+        function showModal(title, message, type, onConfirm) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-message').innerText = message;
+            const icon = document.getElementById('modal-icon');
+            const actions = document.getElementById('modal-actions');
+            
+            if (type === 'alert') {
+                icon.className = 'w-10 h-10 rounded-full flex items-center justify-center mr-3 text-xl bg-red-100 text-red-500';
+                icon.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+                actions.innerHTML = `<button id="btn-modal-ok" class="px-5 py-2 bg-gray-800 text-white font-medium rounded-lg hover:bg-gray-700 transition">Đã hiểu</button>`;
+                document.getElementById('btn-modal-ok').onclick = () => modal.classList.add('hidden');
+            } else if (type === 'confirm') {
+                icon.className = 'w-10 h-10 rounded-full flex items-center justify-center mr-3 text-xl bg-blue-100 text-blue-500';
+                icon.innerHTML = '<i class="fa-solid fa-circle-question"></i>';
+                actions.innerHTML = `
+                    <button id="btn-modal-cancel" class="px-5 py-2 text-gray-600 font-medium hover:bg-gray-100 rounded-lg transition">Huỷ</button>
+                    <button id="btn-modal-confirm" class="px-5 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition shadow-md">Đồng ý</button>
+                `;
+                document.getElementById('btn-modal-cancel').onclick = () => modal.classList.add('hidden');
+                document.getElementById('btn-modal-confirm').onclick = () => {
+                    modal.classList.add('hidden');
+                    if (onConfirm) onConfirm();
+                };
+            }
+            modal.classList.remove('hidden');
+        }
+
+        // Khởi tạo Auth
+        async function initAuth() {
+            if(!auth) {
+                state.view = 'login';
+                render();
+                return;
+            }
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                state.view = 'login';
+                render();
+            } catch (error) {
+                console.error("Auth error:", error);
+                showModal("Lỗi hệ thống", "Lỗi kết nối. Vui lòng tải lại trang.", "alert");
+            }
+        }
+
+        function render() {
+            appDiv.innerHTML = '';
+            if (state.view === 'loading') appDiv.innerHTML = `<div class="loader"></div>`;
+            else if (state.view === 'login') appDiv.innerHTML = renderLogin();
+            else if (state.view === 'quiz') appDiv.innerHTML = renderQuiz();
+            else if (state.view === 'result') appDiv.innerHTML = renderResult();
+            else if (state.view === 'teacher') appDiv.innerHTML = renderTeacher();
+            
+            bindEvents();
+        }
+
+        function renderLogin() {
+            return `
+                <div class="flex-grow flex items-center justify-center">
+                    <div class="glass-panel p-8 rounded-2xl w-full max-w-md relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-2 bg-green-500"></div>
+                        <div id="btn-secret-teacher" class="absolute top-4 right-4 text-gray-300 hover:text-gray-500 cursor-pointer" title="Khu vực giáo viên">
+                            <i class="fa-solid fa-lock text-sm"></i>
+                        </div>
+                        
+                        <div class="text-center mb-8 mt-2">
+                            <div class="bg-green-100 text-green-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                                <i class="fa-solid fa-flask"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold text-gray-800">Kiểm tra Hoá Học 11</h1>
+                            <p class="text-gray-500 text-sm mt-1">Chương 2: Nitrogen & Sulfur</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Họ và tên học sinh</label>
+                                <input type="text" id="studentName" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition" placeholder="Nhập họ tên...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Lớp</label>
+                                <input type="text" id="studentClass" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition" placeholder="Ví dụ: 11A1">
+                            </div>
+                            <div class="pt-2">
+                                <button id="btn-start" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg transition shadow-lg shadow-green-500/30">
+                                    Bắt đầu làm bài <i class="fa-solid fa-arrow-right ml-2"></i>
+                                </button>
+                            </div>
+                            <div class="text-center mt-4">
+                                <p class="text-xs text-gray-400">Đề thi gồm: 24 MCQ, 8 Đ/S, 4 Trả lời ngắn.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="modal-teacher" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div class="bg-white p-6 rounded-xl w-80">
+                        <h3 class="font-bold text-lg mb-4 text-gray-800"><i class="fa-solid fa-user-tie mr-2"></i>Dành cho Giáo viên</h3>
+                        <input type="password" id="teacherPwd" class="w-full px-3 py-2 border rounded-md mb-4 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nhập mật khẩu...">
+                        <div class="flex justify-end space-x-2">
+                            <button id="btn-close-teacher" class="px-4 py-2 text-gray-500 hover:bg-gray-100 rounded-md">Huỷ</button>
+                            <button id="btn-login-teacher" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Đăng nhập</button>
+                        </div>
+                        <p id="teacher-err" class="text-red-500 text-xs mt-2 hidden">Mật khẩu không đúng!</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderQuiz() {
+            const q = questions[state.currentQIndex];
+            const isLast = state.currentQIndex === questions.length - 1;
+            const isFirst = state.currentQIndex === 0;
+            
+            let qContent = '';
+            let qTypeLabel = '';
+
+            if (q.type === 'mcq') {
+                qTypeLabel = "Trắc nghiệm 4 lựa chọn";
+                qContent = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">`;
+                q.options.forEach(opt => {
+                    const val = opt.charAt(0);
+                    const isChecked = state.answers[q.id] === val ? 'checked' : '';
+                    qContent += `
+                        <label class="flex items-center p-4 border rounded-xl cursor-pointer hover:bg-green-50 transition ${isChecked ? 'bg-green-50 border-green-500 ring-1 ring-green-500' : 'border-gray-200'}">
+                            <input type="radio" name="q${q.id}" value="${val}" ${isChecked} class="hidden ans-input">
+                            <span class="w-6 h-6 flex items-center justify-center border-2 rounded-full mr-3 flex-shrink-0 ${isChecked ? 'border-green-500 text-green-500 font-bold' : 'border-gray-400 text-transparent'}">${isChecked ? '<i class="fa-solid fa-check text-xs"></i>' : ''}</span>
+                            <span class="text-gray-700 flex-grow">${opt}</span>
+                        </label>
+                    `;
+                });
+                qContent += `</div>`;
+            } else if (q.type === 'tf') {
+                qTypeLabel = "Trắc nghiệm Đúng/Sai";
+                qContent = `<div class="flex space-x-4 mt-6">`;
+                q.options.forEach(opt => {
+                    const isChecked = state.answers[q.id] === opt ? 'checked' : '';
+                    qContent += `
+                        <label class="flex-1 flex items-center justify-center p-4 border rounded-xl cursor-pointer hover:bg-blue-50 transition ${isChecked ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500' : 'border-gray-200'}">
+                            <input type="radio" name="q${q.id}" value="${opt}" ${isChecked} class="hidden ans-input">
+                            <span class="font-semibold ${isChecked ? 'text-blue-600' : 'text-gray-600'}">${opt}</span>
+                        </label>
+                    `;
+                });
+                qContent += `</div>`;
+            } else if (q.type === 'short') {
+                qTypeLabel = "Câu trả lời ngắn";
+                const val = state.answers[q.id] || '';
+                qContent = `
+                    <div class="mt-6">
+                        <input type="text" id="short-ans" value="${val}" class="w-full p-4 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:ring-0 outline-none text-lg text-center font-semibold" placeholder="Nhập đáp án của bạn (ví dụ: FeS2, 4.958, ...)">
+                    </div>
+                `;
+            }
+
+            let mapHtml = '';
+            questions.forEach((qu, idx) => {
+                const isAns = state.answers[qu.id] ? 'answered' : '';
+                const isCur = idx === state.currentQIndex ? 'active' : '';
+                mapHtml += `<button class="w-9 h-9 md:w-10 md:h-10 rounded-lg flex items-center justify-center font-medium text-sm border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 q-map-btn ${isAns} ${isCur}" data-idx="${idx}">${idx + 1}</button>`;
+            });
+
+            return `
+                <div class="flex flex-col md:flex-row gap-6 h-full">
+                    <div class="flex-grow flex flex-col order-2 md:order-1">
+                        <div class="glass-panel p-6 rounded-2xl flex-grow flex flex-col">
+                            <div class="flex justify-between items-center mb-6 border-b pb-4">
+                                <h2 class="text-xl font-bold text-gray-800">Câu hỏi ${state.currentQIndex + 1} <span class="text-sm font-normal text-gray-500 ml-2">/ ${questions.length}</span></h2>
+                                <span class="px-3 py-1 bg-gray-100 text-gray-600 text-xs rounded-full font-medium">${qTypeLabel}</span>
+                            </div>
+                            
+                            <div class="flex-grow">
+                                <p class="text-lg text-gray-800 leading-relaxed font-medium">${q.text}</p>
+                                ${qContent}
+                            </div>
+                            
+                            <div class="flex justify-between items-center mt-8 pt-4 border-t">
+                                <button id="btn-prev" class="px-6 py-2.5 rounded-lg font-medium transition ${isFirst ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}">
+                                    <i class="fa-solid fa-chevron-left mr-2"></i> Câu trước
+                                </button>
+                                
+                                ${isLast ? 
+                                    `<button id="btn-submit" class="px-8 py-2.5 rounded-lg font-bold bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/30 transition">
+                                        Nộp bài <i class="fa-solid fa-paper-plane ml-2"></i>
+                                    </button>` : 
+                                    `<button id="btn-next" class="px-6 py-2.5 rounded-lg font-medium bg-blue-600 text-white hover:bg-blue-700 shadow-md transition">
+                                        Câu tiếp <i class="fa-solid fa-chevron-right ml-2"></i>
+                                    </button>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full md:w-72 lg:w-80 order-1 md:order-2">
+                        <div class="glass-panel p-5 rounded-2xl sticky top-4">
+                            <div class="flex items-center mb-4 pb-3 border-b border-gray-200">
+                                <div class="bg-blue-100 w-10 h-10 rounded-full flex items-center justify-center text-blue-600 mr-3">
+                                    <i class="fa-solid fa-user"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-gray-800 leading-tight">${state.student.name}</p>
+                                    <p class="text-xs text-gray-500">Lớp: ${state.student.classInfo}</p>
+                                </div>
+                            </div>
+                            
+                            <h3 class="font-semibold text-gray-700 mb-3 text-sm flex items-center">
+                                <i class="fa-solid fa-border-all mr-2"></i> Sơ đồ câu hỏi
+                            </h3>
+                            <div class="grid grid-cols-5 gap-2 md:gap-3">
+                                ${mapHtml}
+                            </div>
+                            
+                            <div class="mt-6 pt-4 border-t flex items-center justify-between text-xs text-gray-500">
+                                <div class="flex items-center"><span class="w-3 h-3 rounded bg-green-200 border border-green-500 mr-1"></span> Đã làm</div>
+                                <div class="flex items-center"><span class="w-3 h-3 rounded bg-white border border-gray-300 mr-1"></span> Chưa làm</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResult() {
+            let listHtml = '';
+            questions.forEach((q, idx) => {
+                const userAns = state.answers[q.id] || "Bỏ trống";
+                const isCorrect = userAns.toString().trim().toLowerCase() === q.answer.toString().trim().toLowerCase();
+                const icon = isCorrect ? '<i class="fa-solid fa-check-circle text-green-500"></i>' : '<i class="fa-solid fa-xmark-circle text-red-500"></i>';
+                const bg = isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200';
+                
+                listHtml += `
+                    <div class="mb-4 p-4 rounded-xl border ${bg}">
+                        <p class="font-bold text-gray-800 mb-2">Câu ${idx + 1}: <span class="font-normal text-gray-700">${q.text}</span></p>
+                        <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm mb-3">
+                            <span class="font-medium text-gray-600">Bạn chọn: <span class="${isCorrect ? 'text-green-600' : 'text-red-600'} font-bold">${userAns}</span></span>
+                            <span class="font-medium text-gray-600">Đáp án đúng (tham khảo): <span class="text-blue-600 font-bold">${q.answer}</span></span>
+                            <span>${icon}</span>
+                        </div>
+                        <div class="text-sm bg-white p-3 rounded-lg border border-gray-100 text-gray-600">
+                            <strong><i class="fa-solid fa-lightbulb text-yellow-500 mr-1"></i> Giải thích:</strong> ${q.explanation}
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Logic tính toán lời nhận xét dựa trên điểm
+            let feedbackText = "";
+            let feedbackColor = "";
+            let feedbackIcon = "";
+
+            if (state.score === 10) {
+                feedbackText = "Xuất sắc! Bạn đã nắm vững hoàn toàn kiến thức chương này. Hãy tiếp tục phát huy nhé!";
+                feedbackColor = "bg-green-100 text-green-800 border-green-300";
+                feedbackIcon = "fa-solid fa-crown text-yellow-500";
+            } else if (state.score >= 8) {
+                feedbackText = "Rất tốt! Kiến thức của bạn khá vững. Cố gắng thêm chút nữa để đạt điểm tuyệt đối nhé!";
+                feedbackColor = "bg-blue-100 text-blue-800 border-blue-300";
+                feedbackIcon = "fa-solid fa-star text-blue-500";
+            } else if (state.score >= 6.5) {
+                feedbackText = "Khá tốt! Bạn đã hiểu bài, nhưng cần ôn tập kỹ hơn một số phần để tránh sai sót.";
+                feedbackColor = "bg-teal-100 text-teal-800 border-teal-300";
+                feedbackIcon = "fa-solid fa-thumbs-up text-teal-500";
+            } else if (state.score >= 5) {
+                feedbackText = "Đạt yêu cầu. Bạn cần dành thêm thời gian ôn lại lý thuyết và làm thêm bài tập để củng cố kiến thức.";
+                feedbackColor = "bg-yellow-100 text-yellow-800 border-yellow-300";
+                feedbackIcon = "fa-solid fa-bell text-yellow-500";
+            } else {
+                feedbackText = "Chưa đạt. Đừng nản chí! Hãy đọc kỹ lại sách giáo khoa và nhờ giáo viên hướng dẫn thêm những phần chưa hiểu nhé.";
+                feedbackColor = "bg-red-100 text-red-800 border-red-300";
+                feedbackIcon = "fa-solid fa-book-open text-red-500";
+            }
+
+            return `
+                <div class="glass-panel p-6 md:p-8 rounded-2xl max-w-4xl mx-auto w-full">
+                    <div class="text-center mb-8">
+                        <h1 class="text-3xl font-bold text-gray-800 mb-2">Kết Quả Bài Làm</h1>
+                        <p class="text-gray-500">${state.student.name} - Lớp: ${state.student.classInfo}</p>
+                        
+                        <div class="inline-block mt-6 p-6 rounded-full border-4 ${state.score >= 5 ? 'border-green-400 bg-green-50' : 'border-red-400 bg-red-50'}">
+                            <p class="text-sm font-semibold text-gray-500 mb-1">ĐIỂM SỐ</p>
+                            <p class="text-5xl font-black ${state.score >= 5 ? 'text-green-600' : 'text-red-600'}">${state.score.toFixed(2)}</p>
+                            <p class="text-xs font-medium text-gray-400 mt-1">/ 10.00</p>
+                        </div>
+
+                        <!-- Phần phản hồi nhận xét tự động -->
+                        <div class="mt-6 max-w-xl mx-auto p-4 rounded-xl border ${feedbackColor} shadow-sm">
+                            <p class="font-medium text-[15px] flex items-center justify-center gap-3">
+                                <i class="${feedbackIcon} text-2xl"></i> 
+                                <span>${feedbackText}</span>
+                            </p>
+                        </div>
+
+                        <p class="mt-4 font-medium text-blue-600"><i class="fa-solid fa-cloud-check mr-1"></i> Bài của bạn đã được ghi nhận vào hệ thống.</p>
+                    </div>
+
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Chi tiết đáp án & Giải thích</h2>
+                    <div class="max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar text-left">
+                        ${listHtml}
+                    </div>
+                    
+                    <div class="text-center mt-8 pt-4 border-t">
+                        <button onclick="window.location.reload()" class="px-6 py-2.5 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition">
+                            <i class="fa-solid fa-rotate-right mr-2"></i> Làm lại từ đầu
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTeacher() {
+            return `
+                <div class="glass-panel p-6 rounded-2xl w-full h-full flex flex-col min-h-[80vh]">
+                    <div class="flex justify-between items-center mb-6 border-b pb-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-blue-800"><i class="fa-solid fa-chalkboard-user mr-2"></i>Quản lý điểm học sinh</h1>
+                            <p class="text-gray-500 text-sm mt-1">${lessonName}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btn-export-csv" class="px-4 py-2 bg-green-100 text-green-700 font-medium rounded-lg hover:bg-green-200 transition" title="Tải bảng điểm dạng Excel (CSV)">
+                                <i class="fa-solid fa-download mr-2"></i> Tải file điểm
+                            </button>
+                            <button onclick="window.location.reload()" class="px-4 py-2 bg-red-100 text-red-600 font-medium rounded-lg hover:bg-red-200 transition">
+                                <i class="fa-solid fa-right-from-bracket mr-2"></i> Đăng xuất
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow overflow-auto bg-white rounded-xl border shadow-sm">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-gray-50 sticky top-0 shadow-sm">
+                                <tr>
+                                    <th class="p-4 font-semibold text-gray-600 border-b">STT</th>
+                                    <th class="p-4 font-semibold text-gray-600 border-b">Họ và tên</th>
+                                    <th class="p-4 font-semibold text-gray-600 border-b">Lớp</th>
+                                    <th class="p-4 font-semibold text-gray-600 border-b">Điểm (10)</th>
+                                    <th class="p-4 font-semibold text-gray-600 border-b">Thời gian nộp bài</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacher-table-body">
+                                <tr><td colspan="5" class="p-8 text-center text-gray-500"><div class="loader inline-block"></div><br>Đang tải dữ liệu...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function bindEvents() {
+            if (state.view === 'login') {
+                document.getElementById('btn-start').addEventListener('click', () => {
+                    const name = document.getElementById('studentName').value.trim();
+                    const cls = document.getElementById('studentClass').value.trim();
+                    if (!name || !cls) {
+                        showModal("Thiếu thông tin", "Vui lòng nhập đầy đủ Họ tên và Lớp để bắt đầu làm bài!", "alert");
+                        return;
+                    }
+                    state.student.name = name;
+                    state.student.classInfo = cls;
+                    state.startTime = new Date().toISOString();
+                    state.view = 'quiz';
+                    render();
+                });
+
+                const modal = document.getElementById('modal-teacher');
+                document.getElementById('btn-secret-teacher').addEventListener('click', () => modal.classList.remove('hidden'));
+                document.getElementById('btn-close-teacher').addEventListener('click', () => {
+                    modal.classList.add('hidden');
+                    document.getElementById('teacher-err').classList.add('hidden');
+                });
+                document.getElementById('btn-login-teacher').addEventListener('click', () => {
+                    const pwd = document.getElementById('teacherPwd').value;
+                    if (pwd === '123gv') {
+                        state.view = 'teacher';
+                        render();
+                        loadTeacherData();
+                    } else {
+                        document.getElementById('teacher-err').classList.remove('hidden');
+                    }
+                });
+            }
+
+            if (state.view === 'quiz') {
+                const ansInputs = document.querySelectorAll('.ans-input');
+                ansInputs.forEach(input => {
+                    input.addEventListener('change', (e) => {
+                        const qId = questions[state.currentQIndex].id;
+                        state.answers[qId] = e.target.value;
+                        render(); 
+                    });
+                });
+
+                const shortInput = document.getElementById('short-ans');
+                if (shortInput) {
+                    shortInput.addEventListener('input', (e) => {
+                        const qId = questions[state.currentQIndex].id;
+                        state.answers[qId] = e.target.value;
+                        updateMapUI(qId, e.target.value);
+                    });
+                }
+
+                const btnPrev = document.getElementById('btn-prev');
+                if (btnPrev && state.currentQIndex > 0) {
+                    btnPrev.addEventListener('click', () => {
+                        state.currentQIndex--;
+                        render();
+                    });
+                }
+
+                const btnNext = document.getElementById('btn-next');
+                if (btnNext) {
+                    btnNext.addEventListener('click', () => {
+                        state.currentQIndex++;
+                        render();
+                    });
+                }
+
+                const btnSubmit = document.getElementById('btn-submit');
+                if (btnSubmit) {
+                    btnSubmit.addEventListener('click', () => {
+                        submitQuiz();
+                    });
+                }
+
+                document.querySelectorAll('.q-map-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        state.currentQIndex = parseInt(e.target.dataset.idx);
+                        render();
+                    });
+                });
+            }
+
+            // Gán sự kiện cho trang giáo viên
+            if (state.view === 'teacher') {
+                const btnExport = document.getElementById('btn-export-csv');
+                if (btnExport) {
+                    btnExport.addEventListener('click', exportToCSV);
+                }
+            }
+        }
+
+        function updateMapUI(qId, value) {
+            const idx = questions.findIndex(q => q.id === qId);
+            const btn = document.querySelector(`.q-map-btn[data-idx="${idx}"]`);
+            if (btn) {
+                if (value.trim() !== '') {
+                    btn.classList.add('answered', 'bg-green-100', 'text-green-600', 'border-green-500');
+                } else {
+                    btn.classList.remove('answered', 'bg-green-100', 'text-green-600', 'border-green-500');
+                }
+            }
+        }
+
+        function submitQuiz() {
+            showModal("Xác nhận", "Bạn có chắc chắn muốn nộp bài không? Sau khi nộp sẽ không thể sửa lại.", "confirm", () => {
+                let totalScore = 0;
+                
+                questions.forEach(q => {
+                    const userAns = state.answers[q.id];
+                    if (!userAns) return;
+
+                    const isCorrect = userAns.toString().trim().toLowerCase() === q.answer.toString().trim().toLowerCase();
+                    
+                    if (isCorrect) {
+                        if (q.type === 'mcq') totalScore += 0.25;
+                        else if (q.type === 'tf') totalScore += 0.25;
+                        else if (q.type === 'short') totalScore += 0.5;
+                    }
+                });
+
+                state.score = totalScore;
+                
+                // Xoá luồng chờ lưu dữ liệu chặn giao diện
+                // Chuyển luôn sang trang kết quả để học sinh không bị kẹt
+                state.view = 'result';
+                render();
+
+                // Lưu dữ liệu ngầm lên hệ thống
+                if (db) {
+                    try {
+                        const submitTime = new Date().toLocaleString('vi-VN');
+                        const timestamp = new Date().getTime();
+                        
+                        const submissionsRef = collection(db, 'artifacts', appId, 'public', 'data', 'exam_submissions');
+                        addDoc(submissionsRef, {
+                            lessonName: lessonName,
+                            studentName: state.student.name,
+                            studentClass: state.student.classInfo,
+                            score: state.score,
+                            submitTimeStr: submitTime,
+                            timestamp: timestamp,
+                            answers: state.answers
+                        }).catch(err => {
+                            console.error("Lỗi khi đồng bộ nền:", err);
+                        });
+                    } catch (error) {
+                        console.error("Lỗi tạo doc:", error);
+                    }
+                }
+            });
+        }
+
+        function exportToCSV() {
+            if (!state.teacherData || state.teacherData.length === 0) {
+                showModal("Thông báo", "Chưa có dữ liệu để tải về.", "alert");
+                return;
+            }
+
+            // Thêm kí tự BOM (\uFEFF) để Excel nhận dạng đúng font Tiếng Việt (UTF-8)
+            let csvContent = "\uFEFF"; 
+            csvContent += "STT,Họ và tên,Lớp,Điểm,Thời gian nộp bài\n";
+
+            state.teacherData.forEach(row => {
+                // Định dạng lại các cột để tránh lỗi dấu phẩy (,) trong họ tên hay lớp
+                const name = `"${row.name.replace(/"/g, '""')}"`;
+                const cls = `"${row.cls.replace(/"/g, '""')}"`;
+                const time = `"${row.time}"`;
+                csvContent += `${row.stt},${name},${cls},${row.score},${time}\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "BangDiem_HoaHoc11.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function loadTeacherData() {
+            if (!db) {
+                document.getElementById('teacher-table-body').innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-500">Hệ thống Cloud chưa được kết nối.</td></tr>`;
+                return;
+            }
+
+            const submissionsRef = collection(db, 'artifacts', appId, 'public', 'data', 'exam_submissions');
+            const q = query(submissionsRef, orderBy('timestamp', 'desc'));
+
+            onSnapshot(q, (snapshot) => {
+                const tbody = document.getElementById('teacher-table-body');
+                tbody.innerHTML = '';
+                state.teacherData = []; // Làm mới mảng dữ liệu mỗi khi có học sinh nộp bài mới
+                
+                if (snapshot.empty) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-500">Chưa có học sinh nào nộp bài.</td></tr>`;
+                    return;
+                }
+
+                let stt = 1;
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    let scoreClass = 'text-green-600';
+                    if(data.score < 5) scoreClass = 'text-red-600';
+                    else if(data.score < 8) scoreClass = 'text-blue-600';
+
+                    // Lưu thông tin vào state để lúc xuất file CSV có thể lấy ra sử dụng
+                    state.teacherData.push({
+                        stt: stt,
+                        name: data.studentName,
+                        cls: data.studentClass,
+                        score: data.score.toFixed(2),
+                        time: data.submitTimeStr
+                    });
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50 border-b transition">
+                            <td class="p-4 text-gray-600">${stt++}</td>
+                            <td class="p-4 font-medium text-gray-800">${data.studentName}</td>
+                            <td class="p-4 text-gray-600">${data.studentClass}</td>
+                            <td class="p-4 font-bold ${scoreClass}">${data.score.toFixed(2)}</td>
+                            <td class="p-4 text-gray-500 text-sm">${data.submitTimeStr}</td>
+                        </tr>
+                    `;
+                });
+            }, (error) => {
+                console.error("Error fetching data:", error);
+                document.getElementById('teacher-table-body').innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-500">Lỗi tải dữ liệu: Quyền truy cập bị từ chối.</td></tr>`;
+            });
+        }
+
+        window.onload = initAuth;
+
+    </script>
+</body>
+</html>
